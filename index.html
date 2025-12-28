@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>語言評估系統</title>
+    <style>
+        body { font-family: -apple-system, sans-serif; background-color: #f0f2f5; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        .progress { color: #666; margin-bottom: 10px; font-size: 0.9rem; }
+        .instruction { font-size: 1.3rem; margin-bottom: 20px; font-weight: bold; color: #d32f2f; background: white; padding: 15px 25px; border-radius: 50px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); text-align: center; max-width: 90%; }
+        
+        .image-grid { display: grid; grid-template-columns: repeat(3, 200px); gap: 20px; justify-content: center; }
+        .img-card { background: white; padding: 10px; border-radius: 12px; cursor: pointer; border: 5px solid transparent; transition: all 0.2s; }
+        .img-card.selected { border-color: #007AFF; background: #e1f5fe; }
+        .img-card img { width: 100%; height: 150px; object-fit: contain; display: block; }
+
+        .controls { margin-top: 30px; }
+        .btn-submit { padding: 15px 40px; font-size: 1.2rem; background-color: #4CAF50; color: white; border: none; border-radius: 10px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+        
+        #result-area { margin-top: 20px; padding: 30px; background: white; border-radius: 15px; display: none; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 100%; max-width: 600px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background-color: #f8f9fa; }
+    </style>
+</head>
+<body>
+
+    <div id="quiz-container">
+        <div class="progress" id="progress">題目 1 / 5</div>
+        <div class="instruction" id="question-text">載入中...</div>
+
+        <div class="image-grid" id="grid">
+            </div>
+
+        <div class="controls">
+            <button class="btn-submit" onclick="nextQuestion()">選好了，下一題</button>
+        </div>
+    </div>
+
+    <div id="result-area">
+        <h2>評估完成</h2>
+        <p>以下是受試者的測驗紀錄：</p>
+        <table id="result-table">
+            <thead>
+                <tr>
+                    <th>題號</th>
+                    <th>題目重點</th>
+                    <th>受試者選擇</th>
+                    <th>反應時間 (秒)</th>
+                </tr>
+            </thead>
+            <tbody id="result-body"></tbody>
+        </table>
+        <br>
+        <button onclick="location.reload()" style="padding:10px; border-radius:5px; border:none; background:#888; color:white;">重新測驗</button>
+    </div>
+
+    <script>
+        // 1. 定義題目資料
+        const questions = [
+            { text: "請拿黃色的東西給我", focus: "顏色 (香蕉)", images: ["香蕉", "草莓", "蘋果", "草莓牛奶", "水", "西瓜汁"] },
+            { text: "請把紅色的水果拿給我", focus: "顏色＋水果 (草莓、蘋果)", images: ["香蕉", "草莓", "蘋果", "草莓牛奶", "水", "西瓜汁"] },
+            { text: "請把草莓牛奶拿給我", focus: "水果＋飲品 (草莓牛奶)", images: ["香蕉", "草莓", "蘋果", "草莓牛奶", "水", "西瓜汁"] },
+            { text: "請把可以喝的東西都拿給我", focus: "飲品 (草莓牛奶、水、西瓜汁)", images: ["香蕉", "草莓", "蘋果", "草莓牛奶", "水", "西瓜汁"] },
+            { text: "你只要給我西瓜汁和香蕉，其他的不要拿", focus: "果汁和香蕉", images: ["香蕉", "草莓", "蘋果", "草莓牛奶", "水", "西瓜汁"] }
+        ];
+
+        let currentQ = 0;
+        let allResults = [];
+        let startTime = Date.now();
+        let selectedItems = [];
+
+        // 2. 初始化題目
+        function loadQuestion() {
+            const q = questions[currentQ];
+            document.getElementById('progress').innerText = `題目 ${currentQ + 1} / ${questions.length}`;
+            document.getElementById('question-text').innerText = `題目：${q.text}`;
+            
+            const grid = document.getElementById('grid');
+            grid.innerHTML = ''; // 清空舊圖片
+            selectedItems = []; // 清空選擇
+            
+            q.images.forEach(name => {
+                const card = document.createElement('div');
+                card.className = 'img-card';
+                card.onclick = function() { toggleSelect(this, name); };
+                card.innerHTML = `<img src="image/${name}.jpg" alt="${name}">`;
+                grid.appendChild(card);
+            });
+            
+            startTime = Date.now(); // 重新計時
+        }
+
+        // 3. 處理點選
+        function toggleSelect(element, name) {
+            element.classList.toggle('selected');
+            if (element.classList.contains('selected')) {
+                selectedItems.push(name);
+            } else {
+                selectedItems = selectedItems.filter(item => item !== name);
+            }
+        }
+
+        // 4. 切換下一題或結束
+        function nextQuestion() {
+            let endTime = Date.now();
+            let rt = ((endTime - startTime) / 1000).toFixed(2);
+
+            // 儲存這一題的結果
+            allResults.push({
+                index: currentQ + 1,
+                focus: questions[currentQ].focus,
+                selected: selectedItems.length > 0 ? selectedItems.join('、') : '未選擇',
+                time: rt
+            });
+
+            if (currentQ < questions.length - 1) {
+                currentQ++;
+                loadQuestion();
+            } else {
+                showFinalResult();
+            }
+        }
+
+        // 5. 顯示最終結果表格
+        function showFinalResult() {
+            document.getElementById('quiz-container').style.display = 'none';
+            document.getElementById('result-area').style.display = 'block';
+            
+            const tbody = document.getElementById('result-body');
+            allResults.forEach(res => {
+                const row = `<tr>
+                    <td>${res.index}</td>
+                    <td>${res.focus}</td>
+                    <td>${res.selected}</td>
+                    <td>${res.time}</td>
+                </tr>`;
+                tbody.innerHTML += row;
+            });
+        }
+
+        // 啟動第一題
+        loadQuestion();
+    </script>
+</body>
+</html>
